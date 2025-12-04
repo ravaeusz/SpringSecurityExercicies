@@ -1,0 +1,133 @@
+SPRING SECURITY
+
+Criar a Entity implements UserDetails, DTO de register e login
+Criar Repositorio JPA e um método findByEmail
+Controller Auth, register normal, login vai precisar de config
+
+-----------------------------------------------------------------
+
+@Configuration
+@EnableWebSecurity
+Classe SecurityConfig
+
+instanciar o SecurityFilter
+
+@Bean
+método securityFilterChain(HttpSecurity)
+return http 
+.csrf disable
+.cors disable
+.sessionManagement session -> Policy Stateless (SESSÃO STATELESS)
+.authorizeHttpRequest dipatcherErro/requestPOST/any.authetincated (ORGANIZAR AS ROTAS)
+.addFilterBefore(SecurityFilter, UsernamePasswordAuthenticationFilter.class)
+.build()
+
+@Bean
+método AuthenticationManager(Authenticationconfiguration)
+return Authenticationconfiguration.get
+
+método PasswordEncorder
+return new BCrypt
+
+-------------------------------------------------------------------------
+
+@Service
+AuthConfig implements UserDetailsService
+
+método return finduserbyemail
+------------------------------------------------------------------------
+
+@Builder
+JWTUserData record (id, email)
+
+-------------------------------------------------------------------------
+
+@Component
+TokenConfig
+
+String secret
+
+método generateToken(user)
+
+algorithm
+
+return JWT.create()
+.withclaim("id", user.id)
+withSubject(user.)
+expires
+issuedAt
+.sign(algorithm)
+
+método Optional<JWTUserData> validade(token)
+try
+algorithm
+
+DecodedJWT = JWT.require.(algorithm).build.vrify(token)
+
+return optional.of(
+JWTUserData.builder()
+.userId(decodedJWT.getClaim("id").asLong())
+.email(decodedJWT.getSubject())
+.build());
+
+catch (JWTVerificationException ex) 
+            return Optional.empty();
+
+-----------------------------------------------------------------
+@RequestMapping("/auth")
+@RestController
+AuthController
+
+    private final RegisterService registerService;
+    private final PasswordEncoder passwordEncoder;
+    private final AuthenticationManager authenticationManager;
+    private final TokenConfig tokenConfig;
+
+
+rota de login
+userAndPass = new (user, password)
+Authentication authentication = authenticationManager.authenticate(userAndPass);
+
+User uthentication.getPrincipal()
+String token = tokenconfig.genToken(user)
+return
+
+-------------------------------------------------------------------------------
+@OncePerRequestFilter
+@Component
+@RequiredArgsContructor
+SecurityFilter extends OncePerRequestFilter
+
+private TokenConfig tokenConfig;
+
+moetodo ofilterInternal
+String authorizedHeader = request.getHeader("Authorizaion");
+
+if (Strings.isNotEmpty(authorizedHeader) && authorizedHeader.startsWith("Bearer ")){
+
+            String token = authorizedHeader.substring("Bearer ".length()); PEGA APENAS O TOKEN
+
+            Optional<JWTUserData> optUser = tokenConfig.validateToken(token); VALIDA O TOKEN E RETORNA ID E EMAIL
+            
+ List<SimpleGrantedAuthority> authorities = List.of(
+                    new SimpleGrantedAuthority("ROLE_USER") // ou ROLE_ADMIN, conforme seu JWT
+            ); 
+
+
+
+if (optUser.isPresent()){
+                JWTUserData jwtUserData = optUser.get();
+                UsernamePasswordAuthenticationToken authenticationToken new UsernamePasswordAuthenticationToken(jwtUserData, null, authorities) ;
+                SecurityContextHolder.getContext().setAuthentication(authenticationToken); TORNA O USUARIO LOGADO NO RESTO DA APLICAÇÃO
+                filterChain.doFilter(request,response);
+            }
+            else {
+                filterChain.doFilter(request, response);
+            }
+}
+            else {
+                filterChain.doFilter(request, response);
+            }
+
+
+
